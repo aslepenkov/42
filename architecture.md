@@ -1,93 +1,63 @@
 # Architecture Overview
 
-A map of the codebase for agents and people. The agent-driven SDLC is described in `docs/forge.md`. Update this file when structure, data flow, or infrastructure changes.
+A map of the **42** AI SDLC workflow. Its basic workflow is stage-driven and human-controlled; details and diagrams live in `docs/forge.md` and `README.md`.
 
-## 1. Project Structure
+## 1. Repository Structure
 
 ```
 /
-├── backend/
-│   ├── src/Api/
-│   │   ├── Program.cs              # the whole API: Swagger, CORS, endpoints
-│   │   ├── Api.csproj              # net10.0, Swashbuckle.AspNetCore
-│   │   └── Properties/launchSettings.json   # http://localhost:5000
-│   ├── Dockerfile                  # sdk build → aspnet runtime, port 8080
-│   └── .dockerignore
-├── frontend/                       # Vite + React (JavaScript)
-│   ├── src/App.jsx                 # health check + greeting form
-│   ├── src/main.jsx
-│   ├── vite.config.js              # dev proxy: /api and /health → backend
-│   └── netlify.toml                # SPA redirect, Node 24
-├── .agents/
-│   ├── skills/                     # 42sdlc, 42sdlc-fast, sdlc-spec, sdlc-ticket
-│   └── agents/                     # sdlc-planner, -implementer, -reviewer, -verifier
-├── .github/workflows/              # ci.yml, deploy.yml
+├── AGENTS.md                       # Canonical cross-harness instructions (symlinked by agents.md)
+├── CLAUDE.md                       # Claude Code entrypoint importing @AGENTS.md
+├── package.json                    # Minimal zero-dep runner/lint manifest
+├── .agents/                        # Canonical agents and skills (Codex, Pi, shared source of truth)
+│   ├── agents/                     # 4 focused agents (each hosts up to 10 modular skills)
+│   │   ├── ba.md                   # Business Analyst (ba-summarize, ba-questions, ba-grill, ba-spec)
+│   │   ├── team-lead.md            # Planning Agent (spec-estimate, team-lead-split)
+│   │   ├── engineer.md             # Implement, review (comments only), resolve (eng-implement, eng-review, eng-resolve)
+│   │   └── qa.md                   # Test suite + verification (qa-suite, qa-verify)
+│   └── skills/
+│       ├── 42sdlc/SKILL.md         # Optional closed-loop orchestration
+│       ├── 42sdlc-fast/SKILL.md    # Optional single-pass orchestration
+│       ├── sdlc-spec/SKILL.md      # Optional BA -> Planning orchestration
+│       ├── sdlc-ticket/SKILL.md    # Optional Engineering / QA orchestration
+│       ├── ba-summarize/SKILL.md
+│       ├── ba-questions/SKILL.md
+│       ├── ba-grill/SKILL.md
+│       ├── ba-spec/SKILL.md
+│       ├── spec-estimate/SKILL.md
+│       ├── team-lead-split/SKILL.md
+│       ├── eng-implement/SKILL.md
+│       ├── eng-review/SKILL.md
+│       ├── eng-resolve/SKILL.md
+│       ├── qa-suite/SKILL.md
+│       ├── qa-verify/SKILL.md
+│       └── README.md
+├── .claude/                        # Symlinks: skills -> ../.agents/skills, agents -> ../.agents/agents
+├── .pi/                            # Symlink: skills -> ../.agents/skills
+├── .github/
+│   ├── copilot-instructions.md     # GitHub Copilot repository instructions
+│   ├── skills -> ../.agents/skills # Copilot skills discovery
+│   ├── agents/*.agent.md           # 4 Copilot custom agent wrappers referencing .agents/agents/*.md
+│   └── workflows/ci.yml            # Harness validation CI
 ├── docs/
-│   ├── forge.md                    # 42 Forge: SDLC flows and diagrams
-│   ├── specs/                      # feature specs (_TEMPLATE.md)
-│   ├── features/                   # feature tickets (_TEMPLATE.md)
-│   └── bugs/                       # bug tickets (_TEMPLATE.md)
-├── scripts/                        # sdlc-worktree.sh, ticket-check.sh
-└── README.md, agents.md, architecture.md
+│   ├── forge.md                    # Pipeline overview, state gates, worktree parallelism & diagrams
+│   ├── specs/_TEMPLATE.md          # Spec artifact template (ba_status, estimate_status, plan_status, qa_status)
+│   ├── features/_TEMPLATE.md       # Task artifact template (status, review_status, qa_suite_status)
+│   ├── reviews/_TEMPLATE.md        # Review comment & resolution artifact template
+│   ├── qa/_TEMPLATE.md             # QA test traceability & verification evidence template
+│   └── bugs/_TEMPLATE.md           # Bug ticket artifact template
+├── scripts/
+│   ├── sdlc-worktree.sh            # Deterministic git worktree plumbing (task + QA)
+│   ├── setup-harnesses.sh          # Recreates cross-harness symlinks for Claude/Pi/Copilot
+│   └── ticket-check.sh             # Stack-agnostic, parallel-safe checks
+└── README.md
 ```
 
-## 2. System Diagram
+## 2. Artifact-Driven State Machine
 
-```mermaid
-flowchart LR
-    subgraph Local
-        B1[Browser] --> V[Vite :5173]
-        V -->|proxy /api, /health| A1[API :5000]
-    end
-    subgraph Production
-        B2[Browser] --> N[Netlify<br/>static dist]
-        N -->|"fetch VITE_API_BASE_URL"| A2[Cloud Run<br/>API :8080]
-    end
-```
-
-## 3. Components
-
-### Backend
-
-`Program.cs` is a single file with no database.
-
-| Method | Route | Response |
-|---|---|---|
-| GET | `/health` | `200 {status, time}` |
-| GET | `/api/hello?name=` | `200 {message}` |
-| GET | `/swagger`, `/swagger/v1/swagger.json` | Swagger UI and OpenAPI document |
-
-CORS allows only the origins in `Cors:AllowedOrigins` (set `Cors__AllowedOrigins__0` in the environment). In development the Vite proxy makes CORS unnecessary.
-
-### Frontend
-
-One page. It calls `/health` on load and `/api/hello` from a form. `VITE_API_BASE_URL` is empty in development (the proxy handles it) and set at build time for production.
-
-## 4. Deployment
-
-GitHub Actions:
-- **`ci.yml`** runs on every push and PR: builds the backend, builds the frontend, and builds the backend Docker image.
-- **`deploy.yml`** runs after CI succeeds on a push to `main`, in the `production` environment:
-  1. Builds and pushes the backend image to Artifact Registry, then runs `gcloud run deploy`.
-  2. Builds the frontend with the new Cloud Run URL and deploys it to Netlify with `netlify-cli`.
-
-Required in the `production` environment:
-- Variables: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_ARTIFACT_REPOSITORY`, `GCP_CLOUD_RUN_SERVICE`, `GCP_RUNTIME_SERVICE_ACCOUNT`, `FRONTEND_ORIGIN`.
-- Secrets: `GCP_SERVICE_ACCOUNT_KEY`, `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`.
-
-## 5. Security
-
-- The API has no authentication and is deployed with `--allow-unauthenticated`. Add authentication before exposing real data.
-- CI authenticates to GCP with a service-account key. Move to Workload Identity Federation (`TODO(ci-auth)` in `deploy.yml`).
-- The agent flows never merge to `main`, push, or deploy.
-
-## 6. Testing
-
-There are no automated tests yet. `scripts/ticket-check.sh` builds the backend and frontend and runs any test projects it finds.
-
-## 7. Glossary
-
-- **42 Forge:** the spec → ticket → worktree → review → verify flow driven by `/42sdlc-fast` and `/42sdlc`.
-- **Ticket / bug:** `docs/features/T-NNN-*.md` and `docs/bugs/B-NNN-*.md`, the atomic units of work.
-- **Wave:** a set of tickets whose dependencies are merged, so they can run in parallel.
-- **Feature branch:** `sdlc/<feature>`, the integration branch for one spec. Ticket branches are `ticket/<ID>-<slug>`.
+The default operating model is explicit stage invocation: a human starts each stage after inspecting the prior `docs/` handoff. Every skill validates relevant upstream state (skipping if a dependency is still `in-progress` or `todo`) and writes persistent artifacts in `docs/`. Optional orchestration skills can automate selected handoffs when explicitly chosen.
+- `docs/specs/<feature>.md`: `ba_status` → `estimate_status` → `plan_status` → `qa_status`
+- `docs/features/T-NNN-*.md`: `status` (`todo` → `in-progress` → `in-review` → `done` | `blocked`)
+- `docs/reviews/<ID>.md`: `review_status` (`in-progress` → `changes-requested` | `approved`) & `resolution_status`
+- `docs/qa/<feature>.md`: `qa_suite_status` (`todo` → `in-progress` → `ready` → `merged`) & `qa_status` (`pass` | `fail`)
+- `docs/bugs/B-NNN-*.md`: filed on `qa-verify` failures

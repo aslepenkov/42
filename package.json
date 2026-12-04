@@ -1,0 +1,10 @@
+{
+  "name": "42-agentic-workflow",
+  "private": true,
+  "scripts": {
+    "dev": "node -e \"require('node:http').createServer((_,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end('42 AI SDLC Workflow (harness-skills-agents)');}).listen(3000,'0.0.0.0');\"",
+    "build": "bash -n scripts/*.sh",
+    "lint": "bash -n scripts/*.sh",
+    "test": "bash scripts/ticket-check.sh"
+  }
+}

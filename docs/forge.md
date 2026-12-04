@@ -1,130 +1,66 @@
-# 42 Forge
+# 42 AI SDLC Workflow
 
-A strong model turns an idea into a complete spec and atomic tickets. Cheap models implement the tickets in parallel, each in an isolated git worktree. Every change is reviewed by a clean-context reviewer before it merges. A verifier then runs the real app against the acceptance criteria and turns any failure into a new bug ticket. `/42sdlc-fast` does one pass and reports. `/42sdlc` loops on the bug tickets until the job is done, up to 3 iterations. Nothing reaches `main` without a human.
+42 is a lightweight, extensible workflow for agent-assisted software development. Its initial goal is to help teams move from business requirements to human-approved software through focused stages, without requiring a highly automated system.
 
-## Commands
+The basic workflow is intentionally human-controlled: people invoke stages, inspect their outputs, and decide when to continue. Automation can be added incrementally as the team learns what is reliable and cost-effective.
 
-| Command | Input | Behavior |
+## Basic Flow
+
+```mermaid
+flowchart TD
+    INPUT["Business Requirements"] --> BA["BA Agent<br/>Summarize · Clarify · Grill · Specify"]
+    BA --> ESTIMATE["Planning Agent<br/>Estimate scope"]
+    ESTIMATE --> SPLIT["Planning Agent<br/>Split spec into tasks"]
+    SPLIT --> IMPLEMENT["Engineer<br/>Implement"]
+    IMPLEMENT --> REVIEW["Engineer<br/>Review"]
+    REVIEW -->|Changes requested| RESOLVE["Engineer<br/>Resolve"]
+    RESOLVE --> REVIEW
+    REVIEW -->|Approved| VERIFY["QA<br/>Test suite · Verify"]
+    SPLIT --> QA_SUITE["QA<br/>Prepare test suite"]
+    QA_SUITE --> VERIFY
+    VERIFY --> HUMAN["Human Review<br/>Approval & Merge"]
+
+    DOCS[("Shared State: docs/<br/>Specs · Tasks · Reviews<br/>QA Evidence · Bugs")]
+    BA -.-> DOCS
+    ESTIMATE -.-> DOCS
+    SPLIT -.-> DOCS
+    IMPLEMENT -.-> DOCS
+    REVIEW -.-> DOCS
+    VERIFY -.-> DOCS
+```
+
+## Stage Handoffs
+
+1. **BA** summarizes requirements, asks clarifying questions, checks for contradictions and missing cases, and writes `docs/specs/<feature>.md`.
+2. **Planning Agent** first estimates scope with `spec-estimate`, then splits the approved spec into tasks with `team-lead-split`. If the estimate is `XL`, it asks for human confirmation before splitting.
+3. **Engineering** implements tasks, reviews changes, resolves review feedback, and updates task and review artifacts.
+4. **QA** authors and runs relevant tests, records evidence in `docs/qa/`, and files a bug artifact in `docs/bugs/` when verification fails.
+5. **Human review** decides whether work is ready, requests further stages as needed, and owns approval and merge.
+
+Planning can begin QA preparation from the spec and tasks; integrated verification depends on the engineering output. Independent tasks may be run in parallel when useful, but the basic flow does not require parallel worktrees or an orchestrator.
+
+## Shared State and Stage Gates
+
+`docs/` is the handoff contract between stages. Each skill checks relevant upstream artifacts and status before acting, and records its result for the next stage.
+
+| Stage / Skill | Reads | Writes |
 |---|---|---|
-| `/42sdlc-fast <input>` | idea text, `T-001 T-002`, `docs/bugs/B-001-x.md`, or feature name | One pass: build and verify. Reports DONE, or files bugs and stops. |
-| `/42sdlc <input>` | same | Same, then fixes the filed bugs and re-verifies, up to 3 iterations, then escalates. |
+| BA (`ba-*`) | Existing spec state and business requirements | `docs/specs/<feature>.md` (`ba_status`, approval state) |
+| Planning Agent (`spec-estimate`, `team-lead-split`) | Completed BA spec; existing estimate and plan state | Estimate and plan status in the spec; `docs/features/T-NNN-*.md` |
+| Engineering (`eng-implement`) | Planned task and completed dependencies | Task status in `docs/features/` |
+| Engineering (`eng-review`) | In-review task and code changes | Review status and comments in `docs/reviews/` |
+| Engineering (`eng-resolve`) | Review comments requesting changes | Resolution status in `docs/reviews/`; updated task |
+| QA (`qa-suite`) | Spec, plan, and task contracts | Test suite and traceability in `docs/qa/` |
+| QA (`qa-verify`) | Completed tasks, reviews, and test suite | Verification evidence/status in `docs/qa/`; bug artifacts on failure |
 
-Building blocks: `sdlc-spec` (phase 1) and `sdlc-ticket` (phase 2) skills.
+The exact state fields and templates are defined in `docs/specs/`, `docs/features/`, `docs/reviews/`, `docs/qa/`, and `docs/bugs/`.
 
-## Roles
+## Automation Extensions
 
-| Role | Where | Model | Job |
-|---|---|---|---|
-| Orchestrator | your session | session model | Brainstorm with the user, write the spec, schedule waves, commit and merge |
-| `sdlc-planner` | `.agents/agents/` | opus | Spec → atomic tickets with `depends_on` |
-| `sdlc-implementer` | `.agents/agents/` | haiku | One ticket, one worktree, `scripts/ticket-check.sh` |
-| `sdlc-reviewer` | `.agents/agents/` | sonnet | Clean-context, read-only review → APPROVE / CHANGES_REQUESTED |
-| `sdlc-verifier` | `.agents/agents/` | sonnet | Real run (build, start backend and frontend, curl, browser if available) → PASS / FAIL + bug files |
+The stage skills are the core interface. `/sdlc-spec`, `/sdlc-ticket`, `/42sdlc-fast`, and `/42sdlc` are optional orchestration extensions for teams that explicitly choose more automation; they are not required or automatically started by the basic workflow.
 
-## The whole forge
+Git worktrees (`scripts/sdlc-worktree.sh`), parallel task waves, and automated retry loops can be adopted selectively. Keep human decisions explicit, especially around requirements, failed verification, and approval to merge. Never push, deploy, or merge to `main` automatically.
 
-```
- INPUT                         THINK (strong model)                BUILD (cheap models, parallel)
- ─────                         ────────────────────                ──────────────────────────────
- idea / task / plain text ──► ┌──────────────┐   ┌─────────────┐   ┌──────────┐ ┌──────────┐
-                              │  BRAINSTORM  │──►│ docs/specs/ │──►│ T-001.md │ │ T-002.md │ ...
-                              │ ≤10 Qs with  │   │ <feature>.md│   │ atomic   │ │ atomic   │
-                              │   options    │   └─────────────┘   └────┬─────┘ └────┬─────┘
-                              └──────────────┘                         │            │
- docs/features/T-xxx.md / docs/bugs/B-xxx.md ──────────────────────────────────►│            │
-                                                                       ▼            ▼
-                                                               ┌────────────────────────────┐
-                                                               │ TICKET PIPELINE (x N, ||)  │
-                                                               └─────────────┬──────────────┘
-                                                                             ▼
-                                                               ┌────────────────────────────┐
-                                                               │ VERIFY: run app, compare   │
-                                                               │ with acceptance criteria   │
-                                                               └──────┬──────────────┬──────┘
-                                                                  OK  │              │ NOT OK
-                                                                      ▼              ▼
-                                                                 REPORT DONE   docs/bugs/B-xxx.md
-                                                                               (new unit of work)
-```
+## Harnesses and Supplementary Tools
 
-## Pipeline for one ticket
-
-```
- T-001.md (on sdlc/<feature>)
-    │
-    ▼
- scripts/sdlc-worktree.sh start T-001  ──►  .worktrees/T-001  on  ticket/T-001-<slug>
-    │
-    ▼
- sdlc-implementer (haiku) ──► code + test ──► scripts/ticket-check.sh ──► status: in-review
-    │
-    ▼
- sdlc-reviewer (fresh context) ── CHANGES_REQUESTED ──► implementer fix ──┐  (max 2 rounds,
-    │ APPROVE                                     ▲                       │   then blocked)
-    │                                             └───────────────────────┘
-    ▼
- status: done ──► sdlc-worktree.sh commit T-001 "feat(scope): ..."
-    │
-    ▼
- sdlc-worktree.sh merge T-001 ──► sdlc/<feature>  (--no-ff; removes worktree + branch)
-                                  conflict? → implementer merges base into worktree → re-review
-```
-
-## Waves (parallelism)
-
-```
- depends_on:  T-001: []   T-002: []   T-003: [T-001]   T-004: [T-001, T-002]
-
- wave 1:  T-001 ║ T-002          (parallel worktrees, parallel implementers)
-            └──────┬──────┘
-               merge in ID order
- wave 2:  T-003 ║ T-004
-```
-
-## fast compared with standard
-
-```
- /42sdlc-fast (single pass)                 /42sdlc (loop until done)
- ──────────────────────────                 ──────────────────────────────────
- input?                                     input?
-  ├─ idea   → brainstorm → spec → tickets    ├─ same as fast
-  └─ ticket → (skip)                         │
-        ▼                                    ▼
-   implement tickets                    ┌─► implement tickets / bugs
-        ▼                               │        ▼
-      verify                            │      verify (all criteria again)
-     ┌──┴───┐                           │     ┌──┴───┐
-    OK     NOT OK                       │    OK    NOT OK
-     ▼       ▼                          │     ▼      ▼
-   DONE   file bug B-xxx                │   DONE   file bug B-xxx
-          report & STOP                 └──────────────┘
-                                        after 3 iterations → ESCALATE to user
-```
-
-## Branches and files
-
-```
- main ──────────────────────────────────────────────── (human merges / PR)
-   └── sdlc/<feature>        spec + tickets + merged work (integration branch)
-         ├── ticket/T-001-<slug>   in .worktrees/T-001   (deleted after merge)
-         └── ticket/B-001-<slug>   in .worktrees/B-001
-
- docs/specs/<feature>.md          full spec (template: docs/specs/_TEMPLATE.md)
- docs/features/T-NNN-<slug>.md    tickets   (template: docs/features/_TEMPLATE.md)
- docs/bugs/B-NNN-<slug>.md        bugs      (template: docs/bugs/_TEMPLATE.md)
-```
-
-Ticket `status` goes: `todo → in-progress → in-review → done`. A ticket that can't proceed becomes `blocked`, with the reason recorded.
-
-## Checks
-
-- **Per ticket, parallel-safe:** `bash scripts/ticket-check.sh`. It builds the backend, runs any backend tests, then installs and builds the frontend. It starts nothing on a fixed port, so worktrees don't fight over ports.
-- **Per feature, serialized:** start the backend and frontend, then real API and browser checks. The verifier runs these from the main checkout on `sdlc/<feature>`.
-
-## Human gate and limits
-
-- The flows never merge into `main`, push, or deploy. At the end, review `git log main..sdlc/<feature>` and merge the branch or open a PR yourself.
-- `ticket-check.sh` needs a host .NET 10 SDK and Node 24.
-- Subagent roles and model routing are Claude Code specific. Codex, Cursor and other agents run the same skills sequentially, reading each role's instructions from `.agents/agents/<role>.md`.
-- Deployment (`.github/workflows/deploy.yml`) runs only from CI on `main`, never from these flows.
-- Jira is not integrated yet. Tickets are local markdown files.
+The canonical agent and skill definitions under `.agents/` are shared across Codex, Claude Code, Pi, and GitHub Copilot. Optional tools such as Superpowers, CodeGraph, Sourcegraph, Aider, AST search, browser testing, and security scanning can be integrated when they provide value; none is required for the basic flow.

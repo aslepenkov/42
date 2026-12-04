@@ -8,22 +8,54 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  verify-harness:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: dotnet build backend/src/Api/Api.csproj -c Release
-      - run: npm ci
-        working-directory: frontend
-      - run: npm run build
-        working-directory: frontend
-      - name: Check production backend image
-        run: docker build backend
+      - name: Validate shell scripts
+        run: |
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+      - name: Verify cross-harness files, symlinks, 4 agents, skills, and templates
+        run: |
+          for link in .claude/skills .claude/agents .pi/skills .github/skills agents.md; do
+            test -L "$link" && test -e "$link" || { echo "Broken symlink: $link"; exit 1; }
+          done
+          for f in \
+            AGENTS.md \
+            CLAUDE.md \
+            package.json \
+            .github/copilot-instructions.md \
+            .agents/agents/ba.md \
+            .agents/agents/team-lead.md \
+            .agents/agents/engineer.md \
+            .agents/agents/qa.md \
+            .github/agents/ba.agent.md \
+            .github/agents/team-lead.agent.md \
+            .github/agents/engineer.agent.md \
+            .github/agents/qa.agent.md \
+            .agents/skills/42sdlc/SKILL.md \
+            .agents/skills/42sdlc-fast/SKILL.md \
+            .agents/skills/sdlc-spec/SKILL.md \
+            .agents/skills/sdlc-ticket/SKILL.md \
+            .agents/skills/ba-summarize/SKILL.md \
+            .agents/skills/ba-questions/SKILL.md \
+            .agents/skills/ba-grill/SKILL.md \
+            .agents/skills/ba-spec/SKILL.md \
+            .agents/skills/spec-estimate/SKILL.md \
+            .agents/skills/team-lead-split/SKILL.md \
+            .agents/skills/eng-implement/SKILL.md \
+            .agents/skills/eng-review/SKILL.md \
+            .agents/skills/eng-resolve/SKILL.md \
+            .agents/skills/qa-suite/SKILL.md \
+            .agents/skills/qa-verify/SKILL.md \
+            docs/specs/_TEMPLATE.md \
+            docs/features/_TEMPLATE.md \
+            docs/reviews/_TEMPLATE.md \
+            docs/qa/_TEMPLATE.md \
+            docs/bugs/_TEMPLATE.md; do
+            test -s "$f" || { echo "Missing or empty: $f"; exit 1; }
+          done
+      - name: Run ticket-check
+        run: bash scripts/ticket-check.sh
