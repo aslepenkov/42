@@ -16,10 +16,8 @@ A map of the **42** AI SDLC workflow. Its basic workflow is stage-driven and hum
 │   │   ├── engineer.md             # Implement, review (comments only), resolve (eng-implement, eng-review, eng-resolve)
 │   │   └── qa.md                   # Test suite + verification (qa-suite, qa-verify)
 │   └── skills/
-│       ├── 42sdlc/SKILL.md         # Optional closed-loop orchestration
-│       ├── 42sdlc-fast/SKILL.md    # Optional single-pass orchestration
-│       ├── sdlc-spec/SKILL.md      # Optional BA -> Planning orchestration
-│       ├── sdlc-ticket/SKILL.md    # Optional Engineering / QA orchestration
+│       ├── 42-fast/SKILL.md
+│       ├── 42/SKILL.md
 │       ├── ba-summarize/SKILL.md
 │       ├── ba-questions/SKILL.md
 │       ├── ba-grill/SKILL.md
@@ -55,7 +53,7 @@ A map of the **42** AI SDLC workflow. Its basic workflow is stage-driven and hum
 
 ## 2. Artifact-Driven State Machine
 
-The default operating model is explicit stage invocation: a human starts each stage after inspecting the prior `docs/` handoff. Every skill validates relevant upstream state (skipping if a dependency is still `in-progress` or `todo`) and writes persistent artifacts in `docs/`. Optional orchestration skills can automate selected handoffs when explicitly chosen.
+The operating model is explicit stage invocation: a human starts each stage after inspecting the prior `docs/` handoff. Every skill validates relevant upstream state (skipping if a dependency is still `in-progress` or `todo`) and writes persistent artifacts in `docs/`.
 - `docs/specs/<feature>.md`: `ba_status` → `estimate_status` → `plan_status` → `qa_status`
 - `docs/features/T-NNN-*.md`: `status` (`todo` → `in-progress` → `in-review` → `done` | `blocked`)
 - `docs/reviews/<ID>.md`: `review_status` (`in-progress` → `changes-requested` | `approved`) & `resolution_status`

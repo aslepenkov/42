@@ -55,11 +55,15 @@ Planning can begin QA preparation from the spec and tasks; integrated verificati
 
 The exact state fields and templates are defined in `docs/specs/`, `docs/features/`, `docs/reviews/`, `docs/qa/`, and `docs/bugs/`.
 
-## Automation Extensions
+## Full-Cycle Commands and Worktree Tooling
 
-The stage skills are the core interface. `/sdlc-spec`, `/sdlc-ticket`, `/42sdlc-fast`, and `/42sdlc` are optional orchestration extensions for teams that explicitly choose more automation; they are not required or automatically started by the basic workflow.
+The stage skills are the core interface and are invoked explicitly. Git worktrees (`scripts/sdlc-worktree.sh`) can be used selectively for isolation or parallel tasks. Keep human decisions explicit, especially around requirements, failed verification, and approval to merge. Never push, deploy, or merge to `main` automatically.
 
-Git worktrees (`scripts/sdlc-worktree.sh`), parallel task waves, and automated retry loops can be adopted selectively. Keep human decisions explicit, especially around requirements, failed verification, and approval to merge. Never push, deploy, or merge to `main` automatically.
+Two opt-in full-cycle commands compose these stage skills:
+- `/42-fast <business requirements>` runs BA, Planning, Engineering, and QA once, then stops and reports.
+- `/42 <business requirements>` runs the same cycle and retries QA-reported fixes for up to three verification rounds before escalating.
+
+Neither command pushes, deploys, nor merges into `main`; human approval and merge remain the final gate.
 
 ## Harnesses and Supplementary Tools
 

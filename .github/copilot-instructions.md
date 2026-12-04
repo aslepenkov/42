@@ -12,7 +12,7 @@ Follow `AGENTS.md` and `docs/forge.md` for the **42** AI SDLC workflow. The defa
 ## Operating Rules
 
 - Invoke BA, Planning, Engineer, and QA stages explicitly, checking their `docs/` handoffs before proceeding.
-- Do not start end-to-end orchestration, automatic retry loops, or parallel worktrees unless the user requests them.
+- Do not chain stages, start automatic retry loops, or use parallel worktrees unless the user requests them.
 - Keep human approval and merge as the final gate.
 - Run `bash scripts/ticket-check.sh` inside task worktrees (never bind fixed ports).
 - Never merge into `main`, push, or deploy automatically.

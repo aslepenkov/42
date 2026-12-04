@@ -100,25 +100,20 @@ stateDiagram-v2
 
 Model names are illustrative examples, not requirements or fixed routing. Choose equivalent models available in the active platform/harness; the canonical agent definitions intentionally do not pin a vendor-specific model.
 
-> **Human-controlled operation:** The user or session driver explicitly chooses and invokes each stage. The orchestration skills and worktree tooling are available as optional automation extensions; they are not the default path.
-
-### Preserved Mapping from v1
-
-| Previous Role (v1) | Current Agent & Skill(s) |
-|---|---|
-| `Orchestrator` | Human/session driver explicitly invoking the required stage skills |
-| `sdlc-planner` | `team-lead` Planning Agent (`spec-estimate` + `team-lead-split`) |
-| `sdlc-implementer` | `engineer` (`eng-implement` + `eng-resolve`) |
-| `sdlc-reviewer` | `engineer` (`eng-review`, clean-context, read-only comments in `docs/reviews/`) |
-| `sdlc-verifier` | `qa` (`qa-suite` + `qa-verify`, keeping live runtime verification) |
+> **Human-controlled operation:** The user or session driver explicitly chooses and invokes each stage. Worktree tooling is available when isolation or parallel work is useful, but it does not replace stage handoffs.
 
 ---
 
 ## All Available Skills (`.agents/skills/`)
 
-### Pipeline Entrypoints
-- **Stage skills** — Invoke the BA, planning, engineering, and QA skills individually; each stage reads and updates its `docs/` artifacts.
-- **Optional orchestration skills** — `/sdlc-spec`, `/sdlc-ticket`, `/42sdlc-fast`, and `/42sdlc` can automate handoffs for teams that explicitly choose that extension. They are not required by the basic flow.
+### Stage Skills
+Invoke the BA, Planning, Engineering, and QA skills individually; each stage reads and updates its `docs/` artifacts.
+
+### Explicit Full-Cycle Commands
+- **`/42-fast <business requirements>`** — Run BA → Planning → Engineering → QA once; report failures and stop.
+- **`/42 <business requirements>`** — Run the same cycle and fix QA-reported bugs for up to three verification rounds before escalating.
+
+These are opt-in commands built from the stage skills; they do not run automatically. Human approval and merge remain required.
 
 ### Agent Skills
 - **BA**: `ba-summarize`, `ba-questions`, `ba-grill` *(Matt Pocock style)*, `ba-spec`
@@ -136,7 +131,7 @@ Model names are illustrative examples, not requirements or fixed routing. Choose
 |---|---|---|---|
 | **Codex** | `AGENTS.md` | `.agents/skills/` | `.agents/agents/*.md` |
 | **Claude Code** | `CLAUDE.md` (`@AGENTS.md`) | `.claude/skills/` → `.agents/skills/` | `.claude/agents/` → `.agents/agents/` |
-| **Pi** | `AGENTS.md` / `CLAUDE.md` | `.pi/skills/` & `.agents/skills/` | `.agents/agents/*.md` |
+| **Pi** | `AGENTS.md` / `CLAUDE.md` | `.pi/skills/` → `.agents/skills/` | Shared role guidance in `.agents/agents/*.md`; no Pi-specific agent copies |
 | **GitHub Copilot** | `.github/copilot-instructions.md` + `AGENTS.md` | `.github/skills/` → `.agents/skills/` | `.github/agents/*.agent.md` |
 
 > If symlinks are missing after importing/exporting a zip archive, run `bash scripts/setup-harnesses.sh` once to recreate `.claude/`, `.pi/`, `.github/skills`, and `agents.md` links.
@@ -146,7 +141,7 @@ Model names are illustrative examples, not requirements or fixed routing. Choose
 This workflow pairs cleanly with **[Superpowers](https://github.com/obra/superpowers)** when installed in Claude Code, Codex, or Pi:
 - **`brainstorming` / `writing-plans`** complement `ba` and `team-lead` with structured design dialogue.
 - **`test-driven-development`** complements `eng-implement` and `qa-suite` (write failing spec/contract tests before or alongside implementation).
-- **`systematic-debugging`** powers `eng-resolve` and bug-fix iterations in `/42sdlc` so root causes are isolated before patching.
+- **`systematic-debugging`** supports `eng-resolve` and bug-fix cycles by isolating root causes before patching.
 - **`verification-before-completion`** aligns with `qa-verify`—no task or spec is marked `done`/`pass` without fresh command/test output.
 
 ---
@@ -175,7 +170,7 @@ To cut token burn and eliminate blind file-grepping in medium and large reposito
 - **How to integrate:**
   1. Install and authenticate the Sourcegraph CLI (`src login`) or configure the Sourcegraph MCP server with `SRC_ENDPOINT` and `SRC_ACCESS_TOKEN` (keep tokens in `.env` / secret store, never committed).
   2. Add a short note in the target repo's `.agents/check.sh` or `AGENTS.md` naming your Sourcegraph org/repo filters (e.g., `repo:^github\.com/your-org/`).
-  3. Agents can query `src search` or Sourcegraph MCP tools during `sdlc-spec` and `eng-review`.
+  3. Agents can query `src search` or Sourcegraph MCP tools during BA, Planning, and `eng-review` work.
 
 ### 3. Aider (Low-Token Repo Maps & Automated Worktree Edits)
 - **What it adds:** Fast Tree-sitter **repo-map** generation (compact skeleton of classes, functions, and signatures across the codebase) plus optional CLI-driven edits by cheap models inside isolated worktrees.
@@ -203,8 +198,8 @@ To cut token burn and eliminate blind file-grepping in medium and large reposito
 
 ## Using This Workflow in Any Project
 
-1. Copy `.agents/`, `.claude/`, `.pi/`, `.github/`, `docs/`, `scripts/`, `AGENTS.md`, `agents.md`, and `CLAUDE.md` into your repository (or initialize from `42`).
-2. Run `bash scripts/setup-harnesses.sh` if symlinks are not already present.
+1. Copy `.agents/`, `.claude/`, `.pi/`, `.github/`, `docs/`, `scripts/`, `AGENTS.md`, and `CLAUDE.md` into your repository (or initialize from `42`).
+2. Run `bash scripts/setup-harnesses.sh` to create the harness symlinks, including the `agents.md` compatibility link to `AGENTS.md`.
 3. Optionally add `.agents/check.sh` (executable) or set `TICKET_CHECK_CMD`; otherwise `scripts/ticket-check.sh` auto-detects Node, Python, Go, Rust, .NET, and shell checks without binding fixed ports.
 4. Start by invoking the BA skills for your business requirements, then review each stage's `docs/` handoff before explicitly starting the next one.
 

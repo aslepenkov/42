@@ -8,10 +8,11 @@ This workflow uses **4 focused agents** (`.agents/agents/`), each equipped with 
 - `engineer.md` — skills: `eng-implement`, `eng-review` (comments only), `eng-resolve`
 - `qa.md` — skills: `qa-suite`, `qa-verify`
 
-## Optional Orchestration Skills (`.agents/skills/`)
-- `sdlc-spec`: Automates BA and Planning handoffs.
-- `sdlc-ticket`: Automates Engineering and QA work, including optional parallel waves.
-- `42sdlc-fast`: Optional single-pass end-to-end orchestration.
-- `42sdlc`: Optional end-to-end orchestration with a retry loop.
+## Stage Skills (`.agents/skills/`)
+Invoke the relevant agent skills explicitly, then inspect the resulting `docs/` handoff before starting the next stage. Optional worktree tooling is available for tasks where isolation or parallel execution is useful.
 
-These are extensions for teams that explicitly choose more automation; they are not required by the basic workflow.
+## Explicit Full-Cycle Commands
+- `42-fast`: one BA → Planning → Engineering → QA pass; stops and reports on failure.
+- `42`: the same full cycle, with up to three QA-failure fix and reverification rounds before escalation.
+
+Both are opt-in commands. They use the stage skills listed above; no stage chain or retry starts unless the user invokes a command.

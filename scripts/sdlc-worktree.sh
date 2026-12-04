@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic git plumbing for the 42 Forge flow (see docs/forge.md).
+# Deterministic git plumbing for the 42 workflow (see docs/forge.md).
 #   feature   <name>            switch main checkout to sdlc/<name>, creating it from HEAD if needed
 #   start     <ticket>          create .worktrees/<ID> on ticket/<ID>-<slug> from sdlc/<feature>; prints path
 #   commit    <ticket> <msg>    stage everything in the ticket worktree and commit

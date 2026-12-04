@@ -6,7 +6,7 @@
 
 ## Agents & Skills (4 Agents, up to 10 Skills Each)
 
-- **Core flow** (`.agents/skills/`): explicitly invoke BA → Planning → Engineer → QA stage skills, using `docs/` artifacts for handoffs. `/42sdlc-fast`, `/42sdlc`, `sdlc-spec`, and `sdlc-ticket` are optional orchestration extensions, not the default workflow.
+- **Core flow** (`.agents/skills/`): invoke BA → Planning → Engineer → QA stage skills explicitly, using `docs/` artifacts for handoffs. Optional `/42-fast` runs one full pass; optional `/42` retries QA-reported fixes up to three rounds.
 - **Agents** (`.agents/agents/`):
   1. `ba` — Business Analyst (`ba-summarize`, `ba-questions`, `ba-grill`, `ba-spec`)
   2. `team-lead` — Planning Agent that estimates approved specs (`spec-estimate`) and splits them into atomic tasks (`team-lead-split`)
@@ -22,14 +22,14 @@
 
 - **Codex**: reads `AGENTS.md` and `.agents/skills/` natively.
 - **Claude Code**: reads `CLAUDE.md`, `.claude/skills/` -> `.agents/skills/`, and `.claude/agents/` -> `.agents/agents/`.
-- **Pi**: reads `AGENTS.md` / `CLAUDE.md`, `.agents/skills/`, and `.pi/skills/` -> `.agents/skills/`.
+- **Pi**: reads `AGENTS.md` / `CLAUDE.md` and uses `.pi/skills/` -> `.agents/skills/`; agent role guidance is shared in `.agents/agents/`, with no Pi-specific agent copies.
 - **GitHub Copilot**: reads `.github/copilot-instructions.md`, `AGENTS.md`, `.github/skills/` -> `.agents/skills/`, and `.github/agents/*.agent.md`.
 - Run `bash scripts/setup-harnesses.sh` if symlinks are missing after a snapshot/zip export.
 - Without subagent spawning, execute each agent/skill sequentially in one session, keeping clean-context read-only discipline during `eng-review`.
 
 ## Workflow Rules & Supplementary Tools
 
-- Invoke stages explicitly by default; do not start an end-to-end orchestration or automatic retry loop unless the user requests it.
+- Invoke stages explicitly by default; do not chain stages or start automatic retry loops unless the user requests it.
 - Keep human approval and merge as the final gate.
 - Use conventional commits: `type(scope): description`.
 - **Use Superpowers** (`obra/superpowers`) alongside this workflow when installed—for example `brainstorming` during `ba`, `test-driven-development` during `eng-implement` / `qa-suite`, `systematic-debugging` during `eng-resolve` / bug fixes, and `verification-before-completion` before `qa-verify`.

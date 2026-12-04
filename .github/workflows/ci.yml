@@ -35,10 +35,8 @@ jobs:
             .github/agents/team-lead.agent.md \
             .github/agents/engineer.agent.md \
             .github/agents/qa.agent.md \
-            .agents/skills/42sdlc/SKILL.md \
-            .agents/skills/42sdlc-fast/SKILL.md \
-            .agents/skills/sdlc-spec/SKILL.md \
-            .agents/skills/sdlc-ticket/SKILL.md \
+            .agents/skills/42-fast/SKILL.md \
+            .agents/skills/42/SKILL.md \
             .agents/skills/ba-summarize/SKILL.md \
             .agents/skills/ba-questions/SKILL.md \
             .agents/skills/ba-grill/SKILL.md \
